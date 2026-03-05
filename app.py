@@ -1,47 +1,52 @@
 import streamlit as st
 import pandas as pd
+import os
+from dotenv import load_dotenv
 from langchain_experimental.agents import create_pandas_dataframe_agent
 from langchain_groq import ChatGroq
 
-# -------------------------------
-# GROQ API KEY
-# -------------------------------
-API_KEY = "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"
+# Load environment variables
+load_dotenv()
 
-# -------------------------------
-# Streamlit UI
-# -------------------------------
-st.title("📊 AI Data Analyst")
-st.write("Ask questions about your dataset")
-
-# Load dataset
-df = pd.read_excel("50_Sales_Dataset.xlsx")
-
-# Show dataset preview
-st.subheader("Dataset Preview")
-st.dataframe(df.head())
+# Get API key from .env
+API_KEY = os.getenv("GROQ_API_KEY")
 
 # Initialize LLM
 llm = ChatGroq(
     groq_api_key=API_KEY,
-    model_name="llama-3.1-8b-instant",
-    temperature=0
+    model_name="llama-3.1-8b-instant"
 )
 
-# Create agent
-agent = create_pandas_dataframe_agent(
-    llm,
-    df,
-    verbose=False,
-    allow_dangerous_code=True
-)
+# Streamlit UI
+st.title("📊 AI Data Analyst")
+st.write("Ask questions about your dataset")
 
-# User question input
-question = st.text_input("Ask a question about the dataset")
+# Upload dataset
+uploaded_file = st.file_uploader("Upload Excel File", type=["xlsx"])
 
-if st.button("Analyze"):
+if uploaded_file:
+    
+    # Read dataset
+    df = pd.read_excel(uploaded_file)
+
+    st.subheader("Dataset Preview")
+    st.dataframe(df)
+
+    # Create AI agent
+    agent = create_pandas_dataframe_agent(
+        llm,
+        df,
+        verbose=True,
+        allow_dangerous_code=True,
+         max_iterations=20
+    )
+
+    # User question
+    question = st.text_input("Ask a question about the data")
+
     if question:
         with st.spinner("Analyzing data..."):
-            response = agent.invoke({"input": question})
-            st.success("Answer:")
-            st.write(response["output"])
+            response = agent.run(question)
+
+        st.subheader("Answer")
+        st.write(response)
